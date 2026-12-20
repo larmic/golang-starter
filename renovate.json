@@ -3,9 +3,11 @@
     "extends": [
         "config:recommended"
     ],
-    "dependencyDashboardTitle": "Dependency Dashboard",
-    "dependencyDashboardAutoclose": true,
-    "dependencyDashboardLabels": ["documentation"],
+    "dependencyDashboard": {
+        "title": "Dependency Dashboard",
+        "autoclose": true,
+        "labels": ["documentation"]
+    },
     "prConcurrentLimit": 3,
     "prHourlyLimit": 2,
     "assignees": ["larmic"],
@@ -21,16 +23,13 @@
             "matchManagers": ["dockerfile"],
             "groupName": "Docker Image Updates",
             "automergeType": "pr",
-            "automerge": true,
-            "requiredStatusChecks": ["build"]
+            "automerge": true
         },
         {
             "matchManagers": ["github-actions"],
             "groupName": "GitHub Actions Updates",
             "automergeType": "pr",
-            "automerge": true,
-            "requiredStatusChecks": ["build"]
+            "automerge": true
         }
     ]
-
 }
