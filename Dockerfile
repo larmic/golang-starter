@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Build stage runs on the build host's native platform and cross-compiles
 # for the target platform (no QEMU emulation needed).
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/app .
 
 # Runtime stage: distroless static image with CA certificates, runs as non-root (UID 65532).
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/app /app
 EXPOSE 8080
 ENTRYPOINT ["/app"]
