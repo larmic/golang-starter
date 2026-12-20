@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.1.2
 
 info:
   title: larmic golang starter API
@@ -14,21 +14,30 @@ info:
 paths:
   /api:
     get:
-      summary: Retrieves the OpenAPI description as yaml
-      description: Returns a YAML file containing the OpenAPI specification of this service.
+      summary: Retrieves the OpenAPI description as YAML
+      description: Returns this OpenAPI specification. Also served at `/` and `/api/`.
       responses:
-        200:
+        '200':
           description: Successful operation
           content:
-            text/yaml:
+            application/yaml:
               schema:
                 type: string
   /api/external:
     get:
-      summary: Calls a configured external URL (in this example https://catfact.ninja/fact) and returns the response (a fact about cats) as JSON
+      summary: Calls the configured external URL and returns its JSON response
+      description: In this example the external URL is https://catfact.ninja/fact, which returns a fact about cats.
       responses:
-        200:
-          $ref: '#/components/schemas/CatFact'
+        '200':
+          $ref: '#/components/responses/CatFactResponse'
+        '502':
+          description: The external service failed, timed out or returned invalid JSON
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        '204':
+          description: The service is running
 
 components:
   schemas:
@@ -40,7 +49,7 @@ components:
         length:
           type: integer
           format: int32
-      example: # Example for the schema
+      example:
         fact: "A cat sees about 6 times better than a human at night, and needs 1/6 the amount of light."
         length: 123
   responses:
