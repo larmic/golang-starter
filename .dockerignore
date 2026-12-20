@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+bin
+dist
+*.md
+Makefile
+.golangci.yml
+renovate.json
+**/*_test.go

@@ -1,35 +1,39 @@
 {
-    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": [
-        "config:recommended"
-    ],
-    "dependencyDashboard": {
-        "title": "Dependency Dashboard",
-        "autoclose": true,
-        "labels": ["documentation"]
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", "customManagers:githubActionsVersions"],
+  "assignees": ["larmic"],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "description": "Automerge non-major updates once all required checks are green; majors stay manual",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "automerge": true
     },
-    "prConcurrentLimit": 3,
-    "prHourlyLimit": 2,
-    "assignees": ["larmic"],
-    "labels": ["update"],
-    "packageRules": [
-        {
-            "matchManagers": ["gomod"],
-            "groupName": "Go Dependencies Updates",
-            "automergeType": "branch",
-            "automerge": true
-        },
-        {
-            "matchManagers": ["dockerfile"],
-            "groupName": "Docker Image Updates",
-            "automergeType": "pr",
-            "automerge": true
-        },
-        {
-            "matchManagers": ["github-actions"],
-            "groupName": "GitHub Actions Updates",
-            "automergeType": "pr",
-            "automerge": true
-        }
-    ]
+    {
+      "description": "Renovate skips indirect Go modules by default",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["indirect"],
+      "enabled": true
+    },
+    {
+      "description": "One PR for all non-major Go module updates",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Go modules"
+    },
+    {
+      "description": "One PR for the Go toolchain: go.mod toolchain line and golang base image",
+      "matchPackageNames": ["go", "golang"],
+      "groupName": "Go toolchain"
+    },
+    {
+      "description": "One PR for GitHub Actions and CI tool versions. Not automerged: .github/ is protected by CODEOWNERS",
+      "matchFileNames": [".github/workflows/**"],
+      "groupName": "GitHub Actions",
+      "automerge": false
+    }
+  ]
 }

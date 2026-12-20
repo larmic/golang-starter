@@ -1,99 +1,127 @@
 # golang-starter
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Go build](https://github.com/larmic/golang-starter/actions/workflows/go-build.yml/badge.svg)](https://github.com/larmic/golang-starter/actions/workflows/go-build.yml)
-[![Docker build and push](https://github.com/larmic/golang-starter/actions/workflows/docker-build-and-push.yml/badge.svg)](https://github.com/larmic/golang-starter/actions/workflows/docker-build-and-push.yml)
-[![Docker hub image](https://img.shields.io/docker/image-size/larmic/golang-starter-example?label=dockerhub)](https://hub.docker.com/repository/docker/larmic/golang-starter-example)
-![Docker Image Version (latest by date)](https://img.shields.io/docker/v/larmic/golang-starter-example)
+[![CI](https://github.com/larmic/golang-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/larmic/golang-starter/actions/workflows/ci.yml)
+[![Docker Hub image size](https://img.shields.io/docker/image-size/larmic/golang-starter-example?label=dockerhub)](https://hub.docker.com/r/larmic/golang-starter-example)
+[![Docker Hub version](https://img.shields.io/docker/v/larmic/golang-starter-example?sort=semver)](https://hub.docker.com/r/larmic/golang-starter-example/tags)
 
-## Overview
-This serves as a straightforward example illustrating how [Go](https://go.dev/), [Docker](https://www.docker.com/), 
-[Docker Hub](https://hub.docker.com/) and [GitHub Actions](https://github.com/features/actions) can work seamlessly together. 
-The ultimate goal is to achieve fully automated creation of a compact Docker image and its versioned 
-transfer to Docker Hub.
+A small, dependency-free Go HTTP service meant as a blueprint for new Go tools. It shows how
+[Go](https://go.dev/), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions)
+and [Renovate](https://docs.renovatebot.com/) work together: every change is linted, tested and scanned, and a
+small multi-arch image is pushed to [Docker Hub](https://hub.docker.com/).
 
-## open TODOs
-there are still some open TODOs
-* system view as image?  
-* structure oriented on https://github.com/golang-standards/project-layout  
-* example requests  
+## What's inside
 
-## Used technologies
-* [Go programming language](https://go.dev/)
-* [Gin Web Framework](https://github.com/gin-gonic/gin) features a martini-like API with performance that is very fast
-* [Docker](https://www.docker.com/) as application container
-* [Docker Hub](https://hub.docker.com/) as container registry
-* [GitHub Actions](https://github.com/features/actions) to automate CD/CD workflows (build docker application, push to registry,...)
-* [Renovate](renovate.json) for automatic dependency updates 
+* Go standard library only: `net/http` routing, `log/slog` JSON logging, graceful shutdown, server and client timeouts
+* Example endpoints with table-driven `httptest` tests
+* Multi-stage [Dockerfile](Dockerfile): cross-compiles natively for `linux/amd64`, `linux/arm64` and `linux/arm/v7`,
+  runs on [distroless](https://github.com/GoogleContainerTools/distroless) `static:nonroot` (~16 MB)
+* One [CI workflow](.github/workflows/ci.yml): golangci-lint, `go test -race`, govulncheck, Docker build on every PR,
+  push with SBOM and provenance on `main` and on version tags
+* [Renovate](renovate.json): grouped updates, non-major updates are merged automatically once CI is green
 
-## Requirements
-* [Local Go installation](https://go.dev/doc/install) to build and run application without using docker for local debugging
-* [Local Docker installation](https://docs.docker.com/engine/install/) to build docker container from local machine
-* [Docker Hub account](https://hub.docker.com/signup) for automatically container upload to registry
-* [Installed Renovate GitHub App](https://github.com/apps/renovate) to support automatically dependency updates
+## Endpoints
 
-## In-depth explanation
+| Method | Path                    | Description                                                         |
+|--------|-------------------------|---------------------------------------------------------------------|
+| GET    | `/api` (also `/`, `/api/`) | The [OpenAPI spec](api/open-api-3.yaml) with the build version   |
+| GET    | `/api/external`         | Calls `EXTERNAL_URL` and returns its JSON (`502` if it fails)       |
+| GET    | `/healthz`              | Liveness probe, returns `204`                                       |
 
-### How to use this example
+## Configuration
 
-#### Fork
+| Variable              | Default | Description                                   |
+|-----------------------|---------|-----------------------------------------------|
+| `EXTERNAL_URL`        | –       | **Required.** URL called by `/api/external`   |
+| `ADDR`                | `:8080` | Listen address                                |
+| `HTTP_CLIENT_TIMEOUT` | `5s`    | Timeout for calls to `EXTERNAL_URL`           |
+| `LOG_LEVEL`           | `info`  | `debug`, `info`, `warn` or `error`            |
 
-Fork this project to your own [GitHub](https://github.com/) space.
+## Local development
 
-#### Add Docker Hub credentials
+Requirements: [Go](https://go.dev/doc/install) (version from [go.mod](go.mod)), optionally
+[Docker](https://docs.docker.com/engine/install/) and [golangci-lint](https://golangci-lint.run/welcome/install/).
 
-Add your personal [Docker Hub](https://hub.docker.com/) credentials to your repository.
+```sh
+make              # list all targets
+make go-test      # run tests with the race detector
+make lint         # run golangci-lint
+make go-run       # run locally against https://catfact.ninja/fact
+make docker-build docker-run
 
-![docker_hub_credentials](assets/docker_hub_credentials.png)
+curl localhost:8080/api/external
+curl localhost:8080/api
+curl -i localhost:8080/healthz
+```
 
-#### Change image name
+## Use as a template
 
-Change _IMAGE_NAME_ in [GitHub Actions](.github/workflows/docker-build-and-push.yml) to your specific name.
+1. Create your repository with **Use this template** on GitHub, or with
+   [gonew](https://go.dev/blog/gonew):
+   `go run golang.org/x/tools/cmd/gonew@latest github.com/larmic/golang-starter github.com/<you>/<app>`
+2. Change the module path in [go.mod](go.mod) and the imports (gonew does this for you).
+3. Change `IMAGE_NAME` in [ci.yml](.github/workflows/ci.yml) and the [Makefile](Makefile), the title and
+   contact in the [OpenAPI spec](api/open-api-3.yaml), `assignees` in [renovate.json](renovate.json) and the badges above.
+4. Add the repository secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` (Settings → Secrets and variables → Actions).
+   Use a [Docker Hub access token](https://docs.docker.com/security/for-developers/access-tokens/) as password.
+5. Install the [Renovate GitHub App](https://github.com/apps/renovate) for the repository.
+6. Protect `main` with a ruleset and enable Settings → General → **Allow auto-merge**
+   (see [Guardrails](#guardrails-for-humans-and-ai-agents)).
+7. Replace `@larmic` in [CODEOWNERS](.github/CODEOWNERS) with your GitHub user.
+8. Replace the example endpoints with your own code.
 
-#### Activate Renovate
+## Guardrails for humans and AI agents
 
-Activate [Renovate](renovate.json) in your [GitHub](https://github.com/) repository to support automatically dependency updates.
-You may have to adapt the file [renovate.json](renovate.json) to your own needs.
+The repository is set up so that neither a person nor an AI agent can break `main` unnoticed:
 
-#### Start with you own stuff
+| Guard                         | Where                                     | Catches                                              |
+|-------------------------------|-------------------------------------------|------------------------------------------------------|
+| `go mod tidy -diff`           | CI `test`, `make check`                   | Untidy or manually edited `go.mod`                   |
+| golangci-lint v2              | CI `test`, `make check`                   | Bugs, unhandled errors, insecure code, formatting    |
+| Race tests + coverage ≥ 80 %  | CI `test`, `make check`                   | Regressions, data races, untested code               |
+| Spec contract test            | `spec_test.go`                            | Spec documents an operation that is not routed       |
+| govulncheck                   | CI `test`                                 | Known vulnerabilities in reachable code              |
+| Container smoke test          | CI `docker`                               | Image does not start, wrong version, crash on errors |
+| Multi-arch build on every PR  | CI `docker`                               | Broken Dockerfile or cross-compile                   |
+| CODEOWNERS                    | [.github/CODEOWNERS](.github/CODEOWNERS)  | Weakening tests, lint rules, CI or agent rules       |
+| [AGENTS.md](AGENTS.md)        | read by AI agents (`CLAUDE.md` imports it) | Tells agents how to verify and what not to touch     |
 
-The preparations have been completed. A separate Docker artifact is created for each commit. The version of the artifact
-is taken from the [VERSION file](VERSION). If you want to build a release, you simply have to adjust the number in the
-file.
+CI alone does not stop anything from reaching `main`. Configure a ruleset for `main`
+(Settings → Rules → Rulesets → New branch ruleset):
 
-You can now start with your own stuff.
+- **Require a pull request before merging**, with **Require review from Code Owners**
+- **Require status checks to pass**: `test` and `docker`, with **Require branches to be up to date**
+- **Block force pushes** and **Restrict deletions**
+- Bypass list: *Repository admin*, mode *For pull requests only*. As a single maintainer you cannot approve your
+  own PRs, so this lets you merge your own changes to protected paths through a PR while an agent working with its
+  own account (for example a GitHub App) still needs your review.
 
-### Dockerfile
+Renovate PRs that only touch `go.mod`, `Dockerfile` or digests are merged automatically when green. GitHub Actions
+updates touch `.github/` and therefore wait for your review.
 
-The [Dockerfile](Dockerfile) outlines a two-stage process to build a Go application.
+No guard proves that a change is *correct*. Review what an agent built, especially new tests.
 
-In the first phase, it creates a so-called "Builder" container based on a predefined Golang image. All of the files that
-comprise the Go project are copied into this container. Following that, all necessary dependencies are downloaded, tests
-are run, and finally the application is compiled. Special attention is paid to adjusting the build to cater to different
-hardware and operating system configurations.
+## Releases and image tags
 
-In the second phase, a minimal executable Docker image is produced. The compiled application from the "Builder"
-container is copied into a new Docker image, its base being an empty ('scratch') image, alongside associated
-certificates. The entry point for the container is set to be the compiled application.
+The version comes from git, there is no version file:
 
-The resultant Docker image contains only the bare necessities to run the Go application and is therefore particularly
-small and efficient. It demonstrates the multilayered nature of Docker and how well-thought-out Dockerfiles can
-contribute to making containerization as efficient as possible.
+| Event               | Image tags                       | Version in `/api` |
+|---------------------|----------------------------------|-------------------|
+| Pull request        | built, not pushed                | –                 |
+| Push to `main`      | `latest`, `sha-<short>`          | `latest`          |
+| Tag `v1.2.3`        | `1.2.3`, `1.2`, `sha-<short>`    | `1.2.3`           |
 
-### Pipeline
+Create a release with `git tag v1.2.3 && git push origin v1.2.3`.
 
-[GitHub Actions](https://github.com/features/actions) is used to automate two workflows:
+## Dependency updates
 
-1. [go-build.yml](.github/workflows/go-build.yml) 
-   is using a plain [Go](https://go.dev/) workflow to build and test this application in a fast way.
-2. [docker-build-and-push.yml](.gitignore/workflows/docker-build-and-push.yml)
-   is responsible for building the [Docker](https://www.docker.com/) image and pushing it to [Docker Hub](https://hub.docker.com/).
-   Repository secrets _DOCKER_USERNAME_ and _DOCKER_PASSWORD_ are required as documented in Part [How to use this example](#how-to-use-this-example).
+Renovate opens grouped PRs (Go modules, Go toolchain + `golang` image, GitHub Actions + golangci-lint), waits 3 days after a release
+(`minimumReleaseAge`) and merges `minor`, `patch` and digest updates automatically once CI is green. Major updates
+and GitHub Actions updates wait for review. Open updates are listed in the Dependency Dashboard issue.
 
-TODO version replacement
+## Upgrade paths
 
-### Where are the unit tests?
-
-This is a simple illustration that shows the interaction between [Go](https://go.dev/), [Docker](https://www.docker.com/), [Docker Hub](https://hub.docker.com/) and 
-[GitHub Actions](https://github.com/features/actions). Although the Dockerfile contains a phase that executes the 
-(non-existent) tests, tests were omitted for the demo due to time constraints.
+Deliberately not included to keep the starter lean: OpenTelemetry, OpenAPI code generation
+([oapi-codegen](https://github.com/oapi-codegen/oapi-codegen)), Testcontainers, devcontainer,
+[GoReleaser](https://goreleaser.com/) for CLI binaries. See [Organizing a Go module](https://go.dev/doc/modules/layout)
+for layout guidance.
