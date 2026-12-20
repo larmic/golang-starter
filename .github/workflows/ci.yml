@@ -17,6 +17,8 @@ concurrency:
 env:
   # Docker Hub repository; change this after forking
   IMAGE_NAME: larmic/golang-starter-example
+  # renovate: datasource=github-releases depName=golangci/golangci-lint
+  GOLANGCI_LINT_VERSION: v2.16.0
 
 jobs:
   test:
@@ -30,13 +32,16 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: go.mod is tidy
+        run: make tidy-check
+
       - name: Lint
         uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.16.0
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
 
-      - name: Test
-        run: go test -race -shuffle=on ./...
+      - name: Test with coverage gate
+        run: make coverage
 
       - name: Vulnerability check
         uses: golang/govulncheck-action@v1
@@ -70,7 +75,31 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
 
-      - uses: docker/build-push-action@v7
+      - name: Build image for smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          build-args: VERSION=smoke-test
+          tags: smoke-test:local
+          cache-from: type=gha
+
+      - name: Smoke test image
+        run: |
+          docker run -d --name smoke -p 8080:8080 -e EXTERNAL_URL=http://127.0.0.1:9/ smoke-test:local
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
+          curl --fail --silent --show-error http://127.0.0.1:8080/api | grep -q 'version: smoke-test'
+          # the upstream is unreachable on purpose: the service must answer 502, not crash
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/external)" = 502
+          docker inspect --format '{{.State.Running}}' smoke | grep -q true
+
+      - name: Container logs
+        if: always()
+        run: docker logs smoke || true
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7

@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices"],
+  "extends": ["config:best-practices", "customManagers:githubActionsVersions"],
   "assignees": ["larmic"],
   "labels": ["dependencies"],
   "minimumReleaseAge": "3 days",
@@ -30,9 +30,10 @@
       "groupName": "Go toolchain"
     },
     {
-      "description": "One PR for GitHub Actions",
-      "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions"
+      "description": "One PR for GitHub Actions and CI tool versions. Not automerged: .github/ is protected by CODEOWNERS",
+      "matchFileNames": [".github/workflows/**"],
+      "groupName": "GitHub Actions",
+      "automerge": false
     }
   ]
 }

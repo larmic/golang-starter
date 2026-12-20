@@ -65,10 +65,41 @@ curl -i localhost:8080/healthz
 4. Add the repository secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` (Settings → Secrets and variables → Actions).
    Use a [Docker Hub access token](https://docs.docker.com/security/for-developers/access-tokens/) as password.
 5. Install the [Renovate GitHub App](https://github.com/apps/renovate) for the repository.
-6. Protect `main` with a ruleset (Settings → Rules) that requires the status checks `test` and `docker`, and enable
-   Settings → General → **Allow auto-merge**. Renovate then merges green non-major updates immediately via GitHub
-   auto-merge and can never merge a red one.
-7. Replace the example endpoints with your own code.
+6. Protect `main` with a ruleset and enable Settings → General → **Allow auto-merge**
+   (see [Guardrails](#guardrails-for-humans-and-ai-agents)).
+7. Replace `@larmic` in [CODEOWNERS](.github/CODEOWNERS) with your GitHub user.
+8. Replace the example endpoints with your own code.
+
+## Guardrails for humans and AI agents
+
+The repository is set up so that neither a person nor an AI agent can break `main` unnoticed:
+
+| Guard                         | Where                                     | Catches                                              |
+|-------------------------------|-------------------------------------------|------------------------------------------------------|
+| `go mod tidy -diff`           | CI `test`, `make check`                   | Untidy or manually edited `go.mod`                   |
+| golangci-lint v2              | CI `test`, `make check`                   | Bugs, unhandled errors, insecure code, formatting    |
+| Race tests + coverage ≥ 80 %  | CI `test`, `make check`                   | Regressions, data races, untested code               |
+| Spec contract test            | `spec_test.go`                            | Spec documents an operation that is not routed       |
+| govulncheck                   | CI `test`                                 | Known vulnerabilities in reachable code              |
+| Container smoke test          | CI `docker`                               | Image does not start, wrong version, crash on errors |
+| Multi-arch build on every PR  | CI `docker`                               | Broken Dockerfile or cross-compile                   |
+| CODEOWNERS                    | [.github/CODEOWNERS](.github/CODEOWNERS)  | Weakening tests, lint rules, CI or agent rules       |
+| [AGENTS.md](AGENTS.md)        | read by AI agents (`CLAUDE.md` imports it) | Tells agents how to verify and what not to touch     |
+
+CI alone does not stop anything from reaching `main`. Configure a ruleset for `main`
+(Settings → Rules → Rulesets → New branch ruleset):
+
+- **Require a pull request before merging**, with **Require review from Code Owners**
+- **Require status checks to pass**: `test` and `docker`, with **Require branches to be up to date**
+- **Block force pushes** and **Restrict deletions**
+- Bypass list: *Repository admin*, mode *For pull requests only*. As a single maintainer you cannot approve your
+  own PRs, so this lets you merge your own changes to protected paths through a PR while an agent working with its
+  own account (for example a GitHub App) still needs your review.
+
+Renovate PRs that only touch `go.mod`, `Dockerfile` or digests are merged automatically when green. GitHub Actions
+updates touch `.github/` and therefore wait for your review.
+
+No guard proves that a change is *correct*. Review what an agent built, especially new tests.
 
 ## Releases and image tags
 
@@ -84,9 +115,9 @@ Create a release with `git tag v1.2.3 && git push origin v1.2.3`.
 
 ## Dependency updates
 
-Renovate opens grouped PRs (Go modules, Go toolchain + `golang` image, GitHub Actions), waits 3 days after a release
+Renovate opens grouped PRs (Go modules, Go toolchain + `golang` image, GitHub Actions + golangci-lint), waits 3 days after a release
 (`minimumReleaseAge`) and merges `minor`, `patch` and digest updates automatically once CI is green. Major updates
-wait for review. Open updates are listed in the Dependency Dashboard issue.
+and GitHub Actions updates wait for review. Open updates are listed in the Dependency Dashboard issue.
 
 ## Upgrade paths
 

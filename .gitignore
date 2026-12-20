@@ -10,6 +10,7 @@
 
 # Coverage
 *.out
+coverage.*
 
 # Go workspace file
 go.work

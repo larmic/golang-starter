@@ -1,0 +1,11 @@
+# Changes to the quality gates need a review by the owner, so that neither a
+# human nor an AI agent can make CI green by weakening the checks.
+# Enforced by "Require review from Code Owners" in the ruleset on main.
+
+/.github/              @larmic
+/.golangci.yml         @larmic
+/renovate.json         @larmic
+/Makefile              @larmic
+/AGENTS.md             @larmic
+/CLAUDE.md             @larmic
+*_test.go              @larmic
